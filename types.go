@@ -123,6 +123,20 @@ type Customer struct {
 	UpdatedAt  string   `json:"updated_at"`
 }
 
+// PortalToken is a customer's portal access. Token and Link are returned once,
+// when it is created.
+type PortalToken struct {
+	Object     string  `json:"object"`
+	Customer   string  `json:"customer"`
+	Active     bool    `json:"active"`
+	Prefix     string  `json:"prefix"`
+	Token      string  `json:"token,omitempty"`
+	Link       string  `json:"link,omitempty"`
+	CreatedAt  *string `json:"created_at"`
+	LastUsedAt *string `json:"last_used_at"`
+	RevokedAt  *string `json:"revoked_at"`
+}
+
 // DeletedCustomer represents the payload for customer.deleted webhook events or deleted expanded references.
 type DeletedCustomer struct {
 	ID      string `json:"id"`
@@ -516,6 +530,7 @@ type SubscriptionInput struct {
 	DaysUntilDue       int                `json:"days_until_due,omitempty"`
 	AutoIssue          *bool              `json:"auto_issue,omitempty"`
 	CancelAtPeriodEnd  *bool              `json:"cancel_at_period_end,omitempty"`
+	StartDate          string             `json:"start_date,omitempty"` // RFC 3339, on create only
 	Coupon             string             `json:"coupon,omitempty"`
 	Metadata           Metadata           `json:"metadata,omitempty"`
 }

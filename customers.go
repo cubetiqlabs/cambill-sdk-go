@@ -73,3 +73,27 @@ func (s *CustomersService) Delete(ctx context.Context, id string, opts ...Reques
 	}
 	return s.http.doJSON(ctx, http.MethodDelete, "/v1/customers/"+safeID, nil, nil, nil, opts...)
 }
+
+// CreatePortalToken creates or replaces the customer's portal link via
+// POST /v1/customers/{id}/portal-token. The link is returned once.
+func (s *CustomersService) CreatePortalToken(ctx context.Context, id string, opts ...RequestOption) (*PortalToken, error) {
+	safeID, err := validateResourceID(id)
+	if err != nil {
+		return nil, err
+	}
+	var out PortalToken
+	if err := s.http.doJSON(ctx, http.MethodPost, "/v1/customers/"+safeID+"/portal-token", nil, nil, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RevokePortalToken ends the customer's portal access via
+// DELETE /v1/customers/{id}/portal-token.
+func (s *CustomersService) RevokePortalToken(ctx context.Context, id string, opts ...RequestOption) error {
+	safeID, err := validateResourceID(id)
+	if err != nil {
+		return err
+	}
+	return s.http.doJSON(ctx, http.MethodDelete, "/v1/customers/"+safeID+"/portal-token", nil, nil, nil, opts...)
+}

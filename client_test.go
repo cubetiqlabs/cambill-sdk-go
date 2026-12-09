@@ -162,3 +162,31 @@ func TestResourcesCRUDAndSubscriptions(t *testing.T) {
 		t.Fatalf("TaxRates.Delete: %v", err)
 	}
 }
+
+func TestPortalToken(t *testing.T) {
+	var seen []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.Method+" "+r.URL.Path)
+		if r.Method == http.MethodDelete {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(cambill.PortalToken{Object: "portal_token", Customer: "cus_1", Active: true, Link: "https://x/portal/t"})
+	}))
+	defer srv.Close()
+	c, err := cambill.New("khpay_test_all", cambill.WithBaseURL(srv.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	made, err := c.Customers.CreatePortalToken(context.Background(), "cus_1")
+	if err != nil || made.Link != "https://x/portal/t" {
+		t.Fatalf("create: %v %+v", err, made)
+	}
+	if err := c.Customers.RevokePortalToken(context.Background(), "cus_1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 2 || seen[0] != "POST /v1/customers/cus_1/portal-token" || seen[1] != "DELETE /v1/customers/cus_1/portal-token" {
+		t.Fatalf("calls: %v", seen)
+	}
+}
