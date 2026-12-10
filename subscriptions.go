@@ -100,6 +100,19 @@ func (s *SubscriptionsService) Pause(ctx context.Context, id string, opts ...Req
 	return &out, nil
 }
 
+// Advance bills the next period now via POST /v1/subscriptions/{id}/advance. Test mode only.
+func (s *SubscriptionsService) Advance(ctx context.Context, id string, opts ...RequestOption) (*Subscription, error) {
+	safeID, err := validateResourceID(id)
+	if err != nil {
+		return nil, err
+	}
+	var out Subscription
+	if err := s.http.doJSON(ctx, http.MethodPost, "/v1/subscriptions/"+safeID+"/advance", nil, nil, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // Resume resumes a paused subscription via POST /v1/subscriptions/{id}/resume.
 func (s *SubscriptionsService) Resume(ctx context.Context, id string, opts ...RequestOption) (*Subscription, error) {
 	safeID, err := validateResourceID(id)

@@ -190,3 +190,36 @@ func TestPortalToken(t *testing.T) {
 		t.Fatalf("calls: %v", seen)
 	}
 }
+
+func TestSubscriptionAdvance(t *testing.T) {
+	var seen string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = r.Method + " " + r.URL.Path
+		_ = json.NewEncoder(w).Encode(cambill.Subscription{ID: "sub_1"})
+	}))
+	defer srv.Close()
+	c, err := cambill.New("khpay_test_all", cambill.WithBaseURL(srv.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Subscriptions.Advance(context.Background(), "sub_1"); err != nil || seen != "POST /v1/subscriptions/sub_1/advance" {
+		t.Fatalf("advance: %v %q", err, seen)
+	}
+}
+
+func TestPaymentIntentQRMethod(t *testing.T) {
+	var sent map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&sent)
+		_ = json.NewEncoder(w).Encode(cambill.PaymentIntent{ID: "pi_1", QRError: "not enabled"})
+	}))
+	defer srv.Close()
+	c, err := cambill.New("khpay_test_all", cambill.WithBaseURL(srv.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pi, err := c.PaymentIntents.Create(context.Background(), cambill.PaymentIntentInput{Amount: 100, Currency: cambill.CurrencyUSD, QRMethod: "aba_link"})
+	if err != nil || sent["qr_method"] != "aba_link" || pi.QRError != "not enabled" {
+		t.Fatalf("%v %v %+v", err, sent, pi)
+	}
+}

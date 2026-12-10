@@ -15,7 +15,7 @@ Built for **Go 1.27** with **zero external runtime dependencies** — relying ex
   - `Coupons` (`Create`, `Retrieve`, `List`, `Update`, `Redemptions`)
   - `TaxRates` (`Create`, `Retrieve`, `List`, `Update`, `Delete`)
   - `Invoices` (`Create`, `Retrieve`, `Update`, `Delete`, `Finalize`, `Void`, `Duplicate`, `Events`)
-  - `Subscriptions` (`Create`, `Retrieve`, `List`, `Update`, `Pause`, `Resume`, `Cancel`, `PreviewUpgrade`, `Upgrade`)
+  - `Subscriptions` (`Create`, `Retrieve`, `List`, `Update`, `Pause`, `Resume`, `Advance`, `Cancel`, `PreviewUpgrade`, `Upgrade`)
 - **KHQR Helpers**: `KHQRImageURL` and `RenderKHQR` (SVG and PNG, no API key required).
 - **Webhooks**: `SignWebhook`, `VerifyWebhook` (constant-time HMAC-SHA256 with multi-`v1` rotation support and 300s replay protection), `ConstructEvent`, `DecodeEventData[T]`, and `VerifyHTTPRequest`.
 - **Resilience & Idempotency**:

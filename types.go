@@ -57,8 +57,10 @@ type PaymentIntentInput struct {
 	Description string   `json:"description,omitempty"`
 	Metadata    string   `json:"metadata,omitempty"`
 	ExpiresIn   int      `json:"expires_in,omitempty"` // 5..43200 minutes
-	SuccessURL  string   `json:"success_url,omitempty"`
-	CancelURL   string   `json:"cancel_url,omitempty"`
+	QRMethod    string   `json:"qr_method,omitempty"`  // "bakong_khqr", "abapay_khqr" or "aba_link": return this QR
+
+	SuccessURL string `json:"success_url,omitempty"`
+	CancelURL  string `json:"cancel_url,omitempty"`
 }
 
 // PaymentIntentStatus is returned by GET /v1/payment-intents/{id}/status.
@@ -91,6 +93,7 @@ type PaymentIntent struct {
 	QRString     string                   `json:"qr_string,omitempty"`
 	QRMethod     string                   `json:"qr_method,omitempty"`
 	QRExpiresAt  string                   `json:"qr_expires_at,omitempty"`
+	QRError      string                   `json:"qr_error,omitempty"`
 	CreatedAt    string                   `json:"created_at"`
 	ExpiresAt    string                   `json:"expires_at,omitempty"`
 	SettledAt    *string                  `json:"settled_at"`
@@ -263,20 +266,20 @@ const (
 
 // CouponInput configures POST /v1/coupons.
 type CouponInput struct {
-	Name            string         `json:"name"`
-	Code            string         `json:"code,omitempty"`
-	PercentBPS      int64          `json:"percent_bps,omitempty"`
-	AmountOff       int64          `json:"amount_off,omitempty"`
-	Currency        Currency       `json:"currency,omitempty"`
-	Duration        CouponDuration `json:"duration,omitempty"`
-	DurationMonths  int            `json:"duration_months,omitempty"`
-	MaxRedemptions  int            `json:"max_redemptions,omitempty"`
-	RedeemBy        string         `json:"redeem_by,omitempty"`
-	MinSubtotal     int64          `json:"min_subtotal,omitempty"`
-	Products        []string       `json:"products,omitempty"`
-	MaxPerCustomer  int            `json:"max_per_customer,omitempty"`
-	FirstTimeOnly   bool           `json:"first_time_only,omitempty"`
-	StartsAt        string         `json:"starts_at,omitempty"`
+	Name           string         `json:"name"`
+	Code           string         `json:"code,omitempty"`
+	PercentBPS     int64          `json:"percent_bps,omitempty"`
+	AmountOff      int64          `json:"amount_off,omitempty"`
+	Currency       Currency       `json:"currency,omitempty"`
+	Duration       CouponDuration `json:"duration,omitempty"`
+	DurationMonths int            `json:"duration_months,omitempty"`
+	MaxRedemptions int            `json:"max_redemptions,omitempty"`
+	RedeemBy       string         `json:"redeem_by,omitempty"`
+	MinSubtotal    int64          `json:"min_subtotal,omitempty"`
+	Products       []string       `json:"products,omitempty"`
+	MaxPerCustomer int            `json:"max_per_customer,omitempty"`
+	FirstTimeOnly  bool           `json:"first_time_only,omitempty"`
+	StartsAt       string         `json:"starts_at,omitempty"`
 }
 
 // CouponUpdate configures PUT /v1/coupons/{id}.
