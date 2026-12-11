@@ -88,6 +88,12 @@ func RenderKHQR(ctx context.Context, qrString string, opts *KHQROptions) ([]byte
 		}
 		doer = opts.HTTPClient
 	}
+	return publicGet(ctx, doer, timeout, targetURL)
+}
+
+// publicGet reads a public (keyless) URL: no redirects, a size cap, and the
+// API's problem+json turned into an *Error.
+func publicGet(ctx context.Context, doer HTTPDoer, timeout time.Duration, targetURL string) ([]byte, error) {
 	if doer == nil {
 		doer = &http.Client{
 			Transport: &http.Transport{
@@ -105,13 +111,13 @@ func RenderKHQR(ctx context.Context, qrString string, opts *KHQROptions) ([]byte
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, targetURL, nil)
 	if err != nil {
-		return nil, newSDKError(0, fmt.Sprintf("build KHQR request: %v", err), err)
+		return nil, newSDKError(0, fmt.Sprintf("build request: %v", err), err)
 	}
 	req.Header.Set("User-Agent", DefaultUserAgent)
 
 	resp, err := doer.Do(req)
 	if err != nil {
-		return nil, newSDKError(0, fmt.Sprintf("KHQR request failed: %v", err), err)
+		return nil, newSDKError(0, fmt.Sprintf("request failed: %v", err), err)
 	}
 	defer func() {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
@@ -120,10 +126,10 @@ func RenderKHQR(ctx context.Context, qrString string, opts *KHQROptions) ([]byte
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, DefaultMaxResponseBytes+1))
 	if err != nil {
-		return nil, newSDKError(0, fmt.Sprintf("read KHQR response: %v", err), err)
+		return nil, newSDKError(0, fmt.Sprintf("read response: %v", err), err)
 	}
 	if int64(len(body)) > DefaultMaxResponseBytes {
-		return nil, newSDKError(0, "KHQR response exceeded maximum size", nil)
+		return nil, newSDKError(0, "response exceeded maximum size", nil)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, parseAPIError(resp.StatusCode, resp.Header, body)

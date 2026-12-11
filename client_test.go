@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -221,5 +222,35 @@ func TestPaymentIntentQRMethod(t *testing.T) {
 	pi, err := c.PaymentIntents.Create(context.Background(), cambill.PaymentIntentInput{Amount: 100, Currency: cambill.CurrencyUSD, QRMethod: "aba_link"})
 	if err != nil || sent["qr_method"] != "aba_link" || pi.QRError != "not enabled" {
 		t.Fatalf("%v %v %+v", err, sent, pi)
+	}
+}
+
+func TestOpenDataAndTerms(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/opendata/days" {
+			_, _ = w.Write([]byte(`{"data":["2026-01-02","2026-01-01"]}`))
+			return
+		}
+		if r.URL.Query().Get("day") != "2026-01-01" || r.URL.Query().Get("mode") != "test" {
+			t.Errorf("query: %s", r.URL.RawQuery)
+		}
+		_, _ = w.Write([]byte(`{"mode":"test","day":"2026-01-01","agents":{"connections":7,"tools":[{"tool":"whoami","calls":9}]}}`))
+	}))
+	defer srv.Close()
+	o := &cambill.OpenDataOptions{BaseURL: srv.URL, Mode: cambill.OpenDataTest, Day: "2026-01-01"}
+	d, err := cambill.GetOpenData(context.Background(), o)
+	if err != nil || d.Agents == nil || d.Agents.Connections != 7 || d.Agents.Tools[0].Calls != 9 {
+		t.Fatalf("open data: %+v %v", d, err)
+	}
+	days, err := cambill.ListOpenDataDays(context.Background(), &cambill.OpenDataOptions{BaseURL: srv.URL})
+	if err != nil || len(days) != 2 {
+		t.Fatalf("days: %v %v", days, err)
+	}
+	if _, err := cambill.GetOpenData(context.Background(), &cambill.OpenDataOptions{Day: "x"}); err == nil {
+		t.Fatal("bad day accepted")
+	}
+	b, _ := json.Marshal(cambill.InvoiceInput{Currency: "USD", PaymentTerms: "net_30", Terms: []cambill.InvoiceTerm{{Label: "a", BPS: 10000}}})
+	if !strings.Contains(string(b), `"payment_terms":"net_30"`) || !strings.Contains(string(b), `"bps":10000`) {
+		t.Fatalf("terms json: %s", b)
 	}
 }

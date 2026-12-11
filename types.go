@@ -412,7 +412,29 @@ type InvoiceInput struct {
 	Coupon             string             `json:"coupon,omitempty"`
 	Memo               string             `json:"memo,omitempty"`
 	DueInDays          int                `json:"due_in_days,omitempty"`
-	Metadata           Metadata           `json:"metadata,omitempty"`
+	// PaymentTerms is a built-in schedule: due_on_receipt, net_15, net_30, net_60,
+	// deposit_50 or split_25_25_50. Send this or Terms, not both.
+	PaymentTerms string `json:"payment_terms,omitempty"`
+	// Terms are your own installments; BPS must add up to exactly 10000.
+	Terms    []InvoiceTerm `json:"terms,omitempty"`
+	Metadata Metadata      `json:"metadata,omitempty"`
+}
+
+// InvoiceTerm is one installment of a payment schedule.
+type InvoiceTerm struct {
+	Label string `json:"label"`
+	// BPS is the share of the total in hundredths of a percent (2500 = 25%).
+	BPS int64 `json:"bps"`
+	// DueInDays counts from issue and never goes below the installment before.
+	DueInDays int `json:"due_in_days,omitempty"`
+}
+
+// InvoiceInstallment is an InvoiceTerm as the API returns it, with its amount.
+type InvoiceInstallment struct {
+	InvoiceTerm
+	Amount int64   `json:"amount"`
+	DueAt  *string `json:"due_at"`
+	Paid   bool    `json:"paid"`
 }
 
 // InvoiceRetrieveParams configures optional expansion on GET /v1/invoices/{id}.
@@ -461,41 +483,48 @@ type InvoiceCouponRef struct {
 
 // Invoice represents a CamBill invoice resource.
 type Invoice struct {
-	ID               string             `json:"id"`
-	Object           string             `json:"object"`
-	Subscription     string             `json:"subscription,omitempty"`
-	UpgradeOf        string             `json:"upgrade_of,omitempty"`
-	PeriodStart      string             `json:"period_start,omitempty"`
-	PeriodEnd        string             `json:"period_end,omitempty"`
-	Mode             Mode               `json:"mode"`
-	Number           string             `json:"number"`
-	Status           InvoiceStatus      `json:"status"`
-	Currency         Currency           `json:"currency"`
-	Subtotal         int64              `json:"subtotal"`
-	DiscountTotal    int64              `json:"discount_total"`
-	TaxTotal         int64              `json:"tax_total"`
-	Total            int64              `json:"total"`
-	TaxBreakdown     []TaxBreakdownItem `json:"tax_breakdown"`
-	Coupon           *InvoiceCouponRef  `json:"coupon"`
-	TaxID            string             `json:"tax_id,omitempty"`
-	Lines            []InvoiceLine      `json:"lines"`
-	Memo             string             `json:"memo,omitempty"`
-	Metadata         Metadata           `json:"metadata,omitempty"`
-	CustomerID       string             `json:"customer_id,omitempty"`
-	Customer         json.RawMessage    `json:"customer,omitempty"`
-	CustomerName     string             `json:"customer_name,omitempty"`
-	CustomerEmail    string             `json:"customer_email,omitempty"`
-	CustomerPhone    string             `json:"customer_phone,omitempty"`
-	CustomerTaxID    string             `json:"customer_tax_id,omitempty"`
-	ExternalID       string             `json:"external_id,omitempty"`
-	HostedInvoiceURL string             `json:"hosted_invoice_url,omitempty"`
-	PaymentIntentID  string             `json:"payment_intent_id,omitempty"`
-	Suspended        bool               `json:"suspended"`
-	Reports          int                `json:"reports"`
-	CreatedAt        string             `json:"created_at"`
-	DueAt            *string            `json:"due_at"`
-	FinalizedAt      *string            `json:"finalized_at"`
-	PaidAt           *string            `json:"paid_at"`
+	ID            string        `json:"id"`
+	Object        string        `json:"object"`
+	Subscription  string        `json:"subscription,omitempty"`
+	UpgradeOf     string        `json:"upgrade_of,omitempty"`
+	PeriodStart   string        `json:"period_start,omitempty"`
+	PeriodEnd     string        `json:"period_end,omitempty"`
+	Mode          Mode          `json:"mode"`
+	Number        string        `json:"number"`
+	Status        InvoiceStatus `json:"status"`
+	Currency      Currency      `json:"currency"`
+	Subtotal      int64         `json:"subtotal"`
+	DiscountTotal int64         `json:"discount_total"`
+	TaxTotal      int64         `json:"tax_total"`
+	Total         int64         `json:"total"`
+	// AmountPaid is below Total while installments remain.
+	AmountPaid int64 `json:"amount_paid"`
+	AmountDue  int64 `json:"amount_due"`
+	// Terms is the payment schedule; empty for one payment in full.
+	Terms            []InvoiceInstallment `json:"terms"`
+	TaxBreakdown     []TaxBreakdownItem   `json:"tax_breakdown"`
+	Coupon           *InvoiceCouponRef    `json:"coupon"`
+	TaxID            string               `json:"tax_id,omitempty"`
+	Lines            []InvoiceLine        `json:"lines"`
+	Memo             string               `json:"memo,omitempty"`
+	Metadata         Metadata             `json:"metadata,omitempty"`
+	CustomerID       string               `json:"customer_id,omitempty"`
+	Customer         json.RawMessage      `json:"customer,omitempty"`
+	CustomerName     string               `json:"customer_name,omitempty"`
+	CustomerEmail    string               `json:"customer_email,omitempty"`
+	CustomerPhone    string               `json:"customer_phone,omitempty"`
+	CustomerTaxID    string               `json:"customer_tax_id,omitempty"`
+	ExternalID       string               `json:"external_id,omitempty"`
+	HostedInvoiceURL string               `json:"hosted_invoice_url,omitempty"`
+	// PreviewURL is a draft's read-only preview page (24 hours; gone once issued).
+	PreviewURL      string  `json:"preview_url,omitempty"`
+	PaymentIntentID string  `json:"payment_intent_id,omitempty"`
+	Suspended       bool    `json:"suspended"`
+	Reports         int     `json:"reports"`
+	CreatedAt       string  `json:"created_at"`
+	DueAt           *string `json:"due_at"`
+	FinalizedAt     *string `json:"finalized_at"`
+	PaidAt          *string `json:"paid_at"`
 }
 
 // ActivityEvent represents an audit/timeline entry from GET /v1/invoices/{id}/events.
@@ -645,6 +674,7 @@ const (
 	EventInvoiceFinalized           EventType = "invoice.finalized"
 	EventInvoicePaid                EventType = "invoice.paid"
 	EventInvoiceVoided              EventType = "invoice.voided"
+	EventInvoiceInstallmentPaid     EventType = "invoice.installment_paid"
 	EventInvoiceOverpaid            EventType = "invoice.overpaid"
 	EventCustomerCreated            EventType = "customer.created"
 	EventCustomerUpdated            EventType = "customer.updated"
