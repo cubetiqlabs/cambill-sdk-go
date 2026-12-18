@@ -85,18 +85,20 @@ type PaymentIntent struct {
 	BankTxID     string                   `json:"bank_tx_id,omitempty"`
 	ReceiptNo    string                   `json:"receipt_no,omitempty"`
 	ReceiptURL   string                   `json:"receipt_url,omitempty"`
-	CampaignID   string                   `json:"campaign_id,omitempty"`
-	SuccessURL   string                   `json:"success_url,omitempty"`
-	CancelURL    string                   `json:"cancel_url,omitempty"`
-	ClientSecret string                   `json:"client_secret,omitempty"`
-	PaymentLink  string                   `json:"payment_link,omitempty"`
-	QRString     string                   `json:"qr_string,omitempty"`
-	QRMethod     string                   `json:"qr_method,omitempty"`
-	QRExpiresAt  string                   `json:"qr_expires_at,omitempty"`
-	QRError      string                   `json:"qr_error,omitempty"`
-	CreatedAt    string                   `json:"created_at"`
-	ExpiresAt    string                   `json:"expires_at,omitempty"`
-	SettledAt    *string                  `json:"settled_at"`
+	// ShortReceiptURL is a short address for ReceiptURL, when short links are on.
+	ShortReceiptURL string  `json:"short_receipt_url,omitempty"`
+	CampaignID      string  `json:"campaign_id,omitempty"`
+	SuccessURL      string  `json:"success_url,omitempty"`
+	CancelURL       string  `json:"cancel_url,omitempty"`
+	ClientSecret    string  `json:"client_secret,omitempty"`
+	PaymentLink     string  `json:"payment_link,omitempty"`
+	QRString        string  `json:"qr_string,omitempty"`
+	QRMethod        string  `json:"qr_method,omitempty"`
+	QRExpiresAt     string  `json:"qr_expires_at,omitempty"`
+	QRError         string  `json:"qr_error,omitempty"`
+	CreatedAt       string  `json:"created_at"`
+	ExpiresAt       string  `json:"expires_at,omitempty"`
+	SettledAt       *string `json:"settled_at"`
 }
 
 // --- Customers ---
@@ -410,6 +412,7 @@ type InvoiceInput struct {
 	Currency           Currency           `json:"currency"`
 	Lines              []InvoiceLineInput `json:"lines"`
 	Coupon             string             `json:"coupon,omitempty"`
+	Discount           *InvoiceDiscount   `json:"discount,omitempty"`
 	Memo               string             `json:"memo,omitempty"`
 	DueInDays          int                `json:"due_in_days,omitempty"`
 	// PaymentTerms is a built-in schedule: due_on_receipt, net_15, net_30, net_60,
@@ -504,6 +507,7 @@ type Invoice struct {
 	Terms            []InvoiceInstallment `json:"terms"`
 	TaxBreakdown     []TaxBreakdownItem   `json:"tax_breakdown"`
 	Coupon           *InvoiceCouponRef    `json:"coupon"`
+	Discount         *InvoiceDiscount     `json:"discount"`
 	TaxID            string               `json:"tax_id,omitempty"`
 	Lines            []InvoiceLine        `json:"lines"`
 	Memo             string               `json:"memo,omitempty"`
@@ -517,7 +521,10 @@ type Invoice struct {
 	ExternalID       string               `json:"external_id,omitempty"`
 	HostedInvoiceURL string               `json:"hosted_invoice_url,omitempty"`
 	// PreviewURL is a draft's read-only preview page (24 hours; gone once issued).
-	PreviewURL      string  `json:"preview_url,omitempty"`
+	PreviewURL string `json:"preview_url,omitempty"`
+	// ShortURL and ShortPreviewURL are short addresses for HostedInvoiceURL and PreviewURL.
+	ShortURL        string  `json:"short_url,omitempty"`
+	ShortPreviewURL string  `json:"short_preview_url,omitempty"`
 	PaymentIntentID string  `json:"payment_intent_id,omitempty"`
 	Suspended       bool    `json:"suspended"`
 	Reports         int     `json:"reports"`
@@ -673,6 +680,7 @@ const (
 	EventPaymentIntentExpired       EventType = "payment_intent.expired"
 	EventInvoiceFinalized           EventType = "invoice.finalized"
 	EventInvoicePaid                EventType = "invoice.paid"
+	EventInvoiceUpdated             EventType = "invoice.updated"
 	EventInvoiceVoided              EventType = "invoice.voided"
 	EventInvoiceInstallmentPaid     EventType = "invoice.installment_paid"
 	EventInvoiceOverpaid            EventType = "invoice.overpaid"
@@ -711,4 +719,11 @@ type OverpaymentDetails struct {
 type InvoiceOverpaidData struct {
 	Invoice
 	Overpayment OverpaymentDetails `json:"overpayment"`
+}
+
+// InvoiceDiscount is a one-off discount before tax: PercentBP or AmountOff, not both, not with a coupon. Drafts only.
+type InvoiceDiscount struct {
+	Name      string `json:"name,omitempty"`
+	PercentBP int64  `json:"percent_bps,omitempty"`
+	AmountOff int64  `json:"amount_off,omitempty"`
 }

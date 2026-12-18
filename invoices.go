@@ -72,6 +72,21 @@ func (s *InvoicesService) Finalize(ctx context.Context, id string, opts ...Reque
 	return &out, nil
 }
 
+// ApplyCoupon puts a coupon on an issued invoice that has no payment or
+// discount yet, via POST /v1/invoices/{id}/apply-coupon.
+func (s *InvoicesService) ApplyCoupon(ctx context.Context, id, coupon string, opts ...RequestOption) (*Invoice, error) {
+	safeID, err := validateResourceID(id)
+	if err != nil {
+		return nil, err
+	}
+	var out Invoice
+	body := map[string]string{"coupon": coupon}
+	if err := s.http.doJSON(ctx, http.MethodPost, "/v1/invoices/"+safeID+"/apply-coupon", nil, body, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // Void voids an open invoice via POST /v1/invoices/{id}/void.
 func (s *InvoicesService) Void(ctx context.Context, id string, opts ...RequestOption) (*Invoice, error) {
 	safeID, err := validateResourceID(id)
