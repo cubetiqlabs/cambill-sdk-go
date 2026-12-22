@@ -68,6 +68,8 @@ type OpenData struct {
 	} `json:"merchant_growth"`
 	// VolumeWithheld is true when money is left out: too few merchants have settled a payment.
 	VolumeWithheld bool `json:"volume_withheld,omitempty"`
+	// SettlingMerchants counts merchants that have settled a payment (money is shown from 5).
+	SettlingMerchants int64 `json:"settling_merchants,omitempty"`
 	// Agents counts AI apps connected through MCP. Nil in older snapshots.
 	Agents *OpenDataAgents `json:"agents,omitempty"`
 }

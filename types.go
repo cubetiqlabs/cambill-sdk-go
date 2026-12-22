@@ -137,6 +137,7 @@ type PortalToken struct {
 	Prefix     string  `json:"prefix"`
 	Token      string  `json:"token,omitempty"`
 	Link       string  `json:"link,omitempty"`
+	ShortLink  string  `json:"short_link,omitempty"` // a short address for Link, when short links are on; lapses after 7 days
 	CreatedAt  *string `json:"created_at"`
 	LastUsedAt *string `json:"last_used_at"`
 	RevokedAt  *string `json:"revoked_at"`
