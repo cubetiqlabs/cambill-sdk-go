@@ -6,8 +6,8 @@ const (
 	// SDKName is the canonical name of this Go SDK.
 	SDKName = "cambill-sdk-go"
 
-	// SDKVersion is the current semantic version of this Go SDK (aligned with @cubis/cambill v0.13.0).
-	SDKVersion = "0.13.0"
+	// SDKVersion is this SDK's version, the same as the Node and Rust SDKs'.
+	SDKVersion = "0.14.0"
 
 	// DefaultUserAgent is sent in User-Agent unless overridden via WithUserAgent.
 	DefaultUserAgent = SDKName + "/" + SDKVersion

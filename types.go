@@ -291,7 +291,7 @@ type CouponUpdate struct {
 	Active         *bool    `json:"active,omitempty"`
 	Code           string   `json:"code,omitempty"`
 	MinSubtotal    *int64   `json:"min_subtotal,omitempty"`
-	Products       []string `json:"products,omitempty"`
+	Products       []string `json:"products,omitzero"` // nil leaves them; []string{} clears them
 	MaxPerCustomer *int     `json:"max_per_customer,omitempty"`
 	FirstTimeOnly  *bool    `json:"first_time_only,omitempty"`
 	StartsAt       string   `json:"starts_at,omitempty"`
@@ -333,15 +333,14 @@ type Coupon struct {
 
 // CouponRedemption represents a single invoice redemption record for a coupon.
 type CouponRedemption struct {
-	Invoice       string        `json:"invoice"`
-	Number        string        `json:"number"`
-	Status        InvoiceStatus `json:"status"`
-	CustomerName  string        `json:"customer_name,omitempty"`
-	Currency      Currency      `json:"currency"`
-	DiscountTotal int64         `json:"discount_total,omitempty"`
-	Total         int64         `json:"total,omitempty"`
-	RedeemedAt    string        `json:"redeemed_at,omitempty"`
-	CreatedAt     string        `json:"created_at,omitempty"`
+	Invoice      string        `json:"invoice"`
+	Number       string        `json:"number"`
+	Status       InvoiceStatus `json:"status"`
+	CustomerName string        `json:"customer_name,omitempty"`
+	Currency     Currency      `json:"currency"`
+	Discount     int64         `json:"discount"` // minor units taken off
+	Total        int64         `json:"total"`
+	RedeemedAt   *string       `json:"redeemed_at"`
 }
 
 // TaxRateInput configures POST /v1/tax_rates.
@@ -394,11 +393,12 @@ const (
 
 // InvoiceLineInput defines a line item when creating or updating an invoice.
 type InvoiceLineInput struct {
-	Description string   `json:"description,omitempty"`
-	Quantity    int      `json:"quantity"`
-	UnitAmount  *int64   `json:"unit_amount,omitempty"`
-	Price       string   `json:"price,omitempty"`
-	TaxRates    []string `json:"tax_rates,omitempty"`
+	Description string `json:"description,omitempty"`
+	Quantity    int    `json:"quantity"`
+	UnitAmount  *int64 `json:"unit_amount,omitempty"`
+	Price       string `json:"price,omitempty"`
+	// TaxRates: nil for the business's default rate, []string{} for none.
+	TaxRates []string `json:"tax_rates,omitzero"`
 }
 
 // InvoiceInput configures POST /v1/invoices and PUT /v1/invoices/{id}.
@@ -562,12 +562,41 @@ type SubscriptionItem struct {
 	Quantity int    `json:"quantity"`
 }
 
+// SubscriptionProduct is the product behind a subscription item, with your own id for it.
+type SubscriptionProduct struct {
+	ID         string `json:"id"`
+	ExternalID string `json:"external_id"`
+	Name       string `json:"name"`
+}
+
+// SubscriptionItemDetails is an item of a Subscription. Everything past Quantity
+// comes with Expand "items", and in webhooks.
+type SubscriptionItemDetails struct {
+	Price         string               `json:"price"`
+	Quantity      int                  `json:"quantity"`
+	UnitAmount    int64                `json:"unit_amount,omitempty"`
+	Currency      Currency             `json:"currency,omitempty"`
+	Interval      BillingInterval      `json:"interval,omitempty"`
+	IntervalCount int                  `json:"interval_count,omitempty"`
+	Nickname      string               `json:"nickname,omitempty"`
+	Product       *SubscriptionProduct `json:"product,omitempty"`
+}
+
+// SubscriptionCustomerDetails says who a subscription is for, with your own id for them.
+type SubscriptionCustomerDetails struct {
+	ID         string `json:"id"`
+	ExternalID string `json:"external_id"`
+	Name       string `json:"name"`
+	Email      string `json:"email"`
+	Phone      string `json:"phone"`
+}
+
 // SubscriptionInput configures POST /v1/subscriptions and PUT /v1/subscriptions/{id}.
 type SubscriptionInput struct {
 	Customer           string             `json:"customer,omitempty"`
 	CustomerExternalID string             `json:"customer_external_id,omitempty"`
 	Items              []SubscriptionItem `json:"items,omitempty"`
-	DaysUntilDue       int                `json:"days_until_due,omitempty"`
+	DaysUntilDue       *int               `json:"days_until_due,omitempty"` // nil: 14 on create, unchanged on update; 0: no due date
 	AutoIssue          *bool              `json:"auto_issue,omitempty"`
 	CancelAtPeriodEnd  *bool              `json:"cancel_at_period_end,omitempty"`
 	StartDate          string             `json:"start_date,omitempty"` // RFC 3339, on create only
@@ -630,30 +659,34 @@ type SubscriptionCouponRef struct {
 
 // Subscription represents a CamBill subscription resource.
 type Subscription struct {
-	ID                 string                      `json:"id"`
-	Object             string                      `json:"object"`
-	Mode               Mode                        `json:"mode"`
-	Customer           json.RawMessage             `json:"customer"`
-	Coupon             *SubscriptionCouponRef      `json:"coupon"`
-	Status             SubscriptionStatus          `json:"status"`
-	Items              []SubscriptionItem          `json:"items"`
-	BilledItems        []SubscriptionItem          `json:"billed_items"`
-	PendingUpdate      *SubscriptionPendingUpdate  `json:"pending_update"`
-	Currency           Currency                    `json:"currency"`
-	Interval           BillingInterval             `json:"interval"`
-	IntervalCount      int                         `json:"interval_count"`
-	CurrentPeriodStart *string                     `json:"current_period_start"`
-	CurrentPeriodEnd   *string                     `json:"current_period_end"`
-	NextInvoiceAt      *string                     `json:"next_invoice_at"`
-	DaysUntilDue       int                         `json:"days_until_due"`
-	AutoIssue          bool                        `json:"auto_issue"`
-	CancelAtPeriodEnd  bool                        `json:"cancel_at_period_end"`
-	LatestInvoice      *SubscriptionInvoiceSummary `json:"latest_invoice"`
-	PastDue            bool                        `json:"past_due"`
-	LastError          string                      `json:"last_error,omitempty"`
-	Metadata           Metadata                    `json:"metadata,omitempty"`
-	CreatedAt          string                      `json:"created_at"`
-	CanceledAt         *string                     `json:"canceled_at"`
+	ID       string `json:"id"`
+	Object   string `json:"object"`
+	Mode     Mode   `json:"mode"`
+	Customer string `json:"customer"`
+	// CustomerDetails comes with Expand "customer", and in webhooks.
+	CustomerDetails    *SubscriptionCustomerDetails `json:"customer_details,omitempty"`
+	Coupon             *SubscriptionCouponRef       `json:"coupon"`
+	Status             SubscriptionStatus           `json:"status"`
+	Items              []SubscriptionItemDetails    `json:"items"`
+	BilledItems        []SubscriptionItem           `json:"billed_items"`
+	PendingUpdate      *SubscriptionPendingUpdate   `json:"pending_update"`
+	Currency           Currency                     `json:"currency"`
+	Interval           BillingInterval              `json:"interval"`
+	IntervalCount      int                          `json:"interval_count"`
+	CurrentPeriodStart *string                      `json:"current_period_start"`
+	CurrentPeriodEnd   *string                      `json:"current_period_end"`
+	NextInvoiceAt      *string                      `json:"next_invoice_at"`
+	DaysUntilDue       int                          `json:"days_until_due"`
+	AutoIssue          bool                         `json:"auto_issue"`
+	CancelAtPeriodEnd  bool                         `json:"cancel_at_period_end"`
+	LatestInvoice      *SubscriptionInvoiceSummary  `json:"latest_invoice"`
+	PastDue            bool                         `json:"past_due"`
+	LastError          string                       `json:"last_error,omitempty"`
+	Metadata           Metadata                     `json:"metadata,omitempty"`
+	CreatedAt          string                       `json:"created_at"`
+	CanceledAt         *string                      `json:"canceled_at"`
+	// PreviousAttributes is set in change events: the old value of each field that changed.
+	PreviousAttributes map[string]any `json:"previous_attributes,omitempty"`
 }
 
 // SubscriptionUpgradePreview is returned by POST /v1/subscriptions/{id}/upgrade/preview.
@@ -720,6 +753,63 @@ type OverpaymentDetails struct {
 type InvoiceOverpaidData struct {
 	Invoice
 	Overpayment OverpaymentDetails `json:"overpayment"`
+}
+
+// InstallmentDetails is the installment an invoice.installment_paid event reports.
+type InstallmentDetails struct {
+	PaymentIntentID string `json:"payment_intent_id"`
+	Installment     int    `json:"installment"`
+	Of              int    `json:"of"`
+	Amount          int64  `json:"amount"`
+	AmountPaid      int64  `json:"amount_paid"`
+}
+
+// InvoiceInstallmentPaidData is the data payload for invoice.installment_paid events.
+type InvoiceInstallmentPaidData struct {
+	Invoice
+	Installment InstallmentDetails `json:"installment"`
+}
+
+// SubscriptionInvoiceCreatedData is the data payload for subscription.invoice_created events.
+type SubscriptionInvoiceCreatedData struct {
+	Subscription
+	InvoiceID      string `json:"invoice"`
+	PeriodStart    string `json:"period_start"`
+	PeriodEnd      string `json:"period_end"`
+	InvoiceDetails struct {
+		ID            string        `json:"id"`
+		Status        InvoiceStatus `json:"status"`
+		Total         int64         `json:"total"`
+		Currency      Currency      `json:"currency"`
+		Subtotal      int64         `json:"subtotal"`
+		DiscountTotal int64         `json:"discount_total"`
+		TaxTotal      int64         `json:"tax_total"`
+	} `json:"invoice_details"`
+}
+
+// SubscriptionPastDueData is the data payload for subscription.past_due events. The payer's
+// link is never in a webhook: read HostedInvoiceURL with Invoices.Retrieve.
+type SubscriptionPastDueData struct {
+	Subscription
+	PastDueInvoice struct {
+		ID       string   `json:"id"`
+		Number   string   `json:"number"`
+		Total    int64    `json:"total"`
+		Currency Currency `json:"currency"`
+		DueAt    *string  `json:"due_at"`
+	} `json:"past_due_invoice"`
+}
+
+// SubscriptionUpgradeData is the data payload for subscription.upgraded, and for
+// subscription.upgrade_unapplied (paid too late to apply: refund it).
+type SubscriptionUpgradeData struct {
+	Subscription
+	UpgradeInvoice struct {
+		ID       string   `json:"id"`
+		Number   string   `json:"number"`
+		Total    int64    `json:"total"`
+		Currency Currency `json:"currency"`
+	} `json:"upgrade_invoice"`
 }
 
 // InvoiceDiscount is a one-off discount before tax: PercentBP or AmountOff, not both, not with a coupon. Drafts only.

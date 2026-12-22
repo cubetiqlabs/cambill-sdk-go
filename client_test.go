@@ -254,3 +254,81 @@ func TestOpenDataAndTerms(t *testing.T) {
 		t.Fatalf("terms json: %s", b)
 	}
 }
+
+// A caller's http.Client follows redirects by default, and Go forwards custom
+// headers across hosts, so the SDK must stop it or the key leaks.
+func TestCustomHTTPClientNeverForwardsTheKey(t *testing.T) {
+	var leaked bool
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		leaked = leaked || r.Header.Get("x-api-key") != ""
+	}))
+	defer other.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL, http.StatusFound)
+	}))
+	defer srv.Close()
+
+	custom := &http.Client{}
+	c, err := cambill.New("khpay_test_redir", cambill.WithBaseURL(srv.URL), cambill.WithMaxRetries(-1), cambill.WithHTTPClient(custom))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.PaymentIntents.Retrieve(context.Background(), "pi_1"); err == nil {
+		t.Error("expected the redirect to be rejected")
+	}
+	if leaked {
+		t.Error("the API key reached the redirect's host")
+	}
+	if custom.CheckRedirect != nil {
+		t.Error("the caller's client was changed")
+	}
+}
+
+// Zero and [] mean something to the API, so they must be sent when set.
+func TestZeroValuesThatMeanSomethingAreSent(t *testing.T) {
+	zero := 0
+	for _, tc := range []struct {
+		in   any
+		want string
+	}{
+		{cambill.SubscriptionInput{DaysUntilDue: &zero}, `{"days_until_due":0}`},
+		{cambill.SubscriptionInput{}, `{}`},
+		{cambill.InvoiceLineInput{Quantity: 1, TaxRates: []string{}}, `{"quantity":1,"tax_rates":[]}`},
+		{cambill.InvoiceLineInput{Quantity: 1}, `{"quantity":1}`},
+		{cambill.CouponUpdate{Products: []string{}}, `{"products":[]}`},
+		{cambill.CouponUpdate{}, `{}`},
+	} {
+		got, err := json.Marshal(tc.in)
+		if err != nil || string(got) != tc.want {
+			t.Errorf("got %s, want %s (%v)", got, tc.want, err)
+		}
+	}
+}
+
+func TestCouponRedemptionDiscount(t *testing.T) {
+	var got cambill.CouponRedemption
+	if err := json.Unmarshal([]byte(`{"invoice":"inv_1","discount":500,"total":4500,"redeemed_at":null}`), &got); err != nil || got.Discount != 500 {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+func TestSubscriptionEventData(t *testing.T) {
+	const sub = `"id":"sub_1","customer":"cus_1","customer_details":{"id":"cus_1","external_id":"user_42"},"items":[{"price":"price_1","quantity":1,"product":{"id":"prod_1","external_id":"plan_pro"}}]`
+	evt := &cambill.Event{Data: json.RawMessage(`{` + sub + `,"subscription":"sub_1","invoice":"inv_1","invoice_details":{"total":900}}`)}
+	made, err := cambill.DecodeEventData[cambill.SubscriptionInvoiceCreatedData](evt)
+	if err != nil || made.ID != "sub_1" || made.InvoiceDetails.Total != 900 || made.CustomerDetails.ExternalID != "user_42" || made.Items[0].Product.ExternalID != "plan_pro" {
+		t.Fatalf("invoice_created: %+v %v", made, err)
+	}
+	evt.Data = json.RawMessage(`{` + sub + `,"past_due_invoice":{"id":"inv_1","total":900,"due_at":null}}`)
+	if due, err := cambill.DecodeEventData[cambill.SubscriptionPastDueData](evt); err != nil || due.PastDueInvoice.Total != 900 {
+		t.Fatalf("past_due: %+v %v", due, err)
+	}
+	evt.Data = json.RawMessage(`{` + sub + `,"upgrade_invoice":{"id":"inv_1","total":900}}`)
+	if up, err := cambill.DecodeEventData[cambill.SubscriptionUpgradeData](evt); err != nil || up.UpgradeInvoice.Total != 900 {
+		t.Fatalf("upgraded: %+v %v", up, err)
+	}
+	evt.Data = json.RawMessage(`{"id":"inv_1","installment":{"installment":1,"of":2,"amount":450}}`)
+	if inst, err := cambill.DecodeEventData[cambill.InvoiceInstallmentPaidData](evt); err != nil || inst.Installment.Of != 2 {
+		t.Fatalf("installment_paid: %+v %v", inst, err)
+	}
+}

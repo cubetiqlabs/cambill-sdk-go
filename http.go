@@ -117,6 +117,14 @@ func newTransport(cfg Config) (*transport, error) {
 		}
 	}
 
+	if c, ok := doer.(*http.Client); ok && cfg.HTTPClient != nil {
+		// Go forwards x-api-key to a redirect's host, so a caller's client must not follow one.
+		// A copy, so theirs is left as it was. Any other HTTPDoer is on its own.
+		noRedirects := *c
+		noRedirects.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return errRedirectDisallowed }
+		doer = &noRedirects
+	}
+
 	return &transport{
 		baseURL:          normalizedBase,
 		apiKey:           apiKey,
