@@ -225,6 +225,23 @@ func TestPaymentIntentQRMethod(t *testing.T) {
 	}
 }
 
+func TestPaymentIntentReissue(t *testing.T) {
+	var sent map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&sent)
+		_, _ = w.Write([]byte(`{"id":"pi_1","reused":true,"warning":"already used"}`))
+	}))
+	defer srv.Close()
+	c, err := cambill.New("khpay_test_all", cambill.WithBaseURL(srv.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pi, err := c.PaymentIntents.Create(context.Background(), cambill.PaymentIntentInput{Amount: 100, Currency: cambill.CurrencyUSD, ExternalID: "order_1", Reissue: true})
+	if err != nil || sent["reissue"] != true || !pi.Reused || pi.Warning != "already used" {
+		t.Fatalf("%v %v %+v", err, sent, pi)
+	}
+}
+
 func TestOpenDataAndTerms(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/opendata/days" {

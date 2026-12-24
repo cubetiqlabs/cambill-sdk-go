@@ -50,14 +50,19 @@ const (
 
 // PaymentIntentInput configures POST /v1/payment-intents.
 type PaymentIntentInput struct {
-	Amount      int64    `json:"amount"`
-	Currency    Currency `json:"currency"`
-	ExternalID  string   `json:"external_id,omitempty"`
-	CustomerID  string   `json:"customer_id,omitempty"`
-	Description string   `json:"description,omitempty"`
-	Metadata    string   `json:"metadata,omitempty"`
-	ExpiresIn   int      `json:"expires_in,omitempty"` // 5..43200 minutes
-	QRMethod    string   `json:"qr_method,omitempty"`  // "bakong_khqr", "abapay_khqr" or "aba_link": return this QR
+	Amount   int64    `json:"amount"` // minor units: 1050 is $10.50
+	Currency Currency `json:"currency"`
+	// ExternalID is your own reference, such as an order number: plain text, up
+	// to 30 characters. Reusing an open or paid payment's returns that payment,
+	// with Reused and Warning; reusing an expired one's is a 409 without Reissue.
+	ExternalID string `json:"external_id,omitempty"`
+	// Reissue creates a new payment when ExternalID belongs to an expired one.
+	Reissue     bool   `json:"reissue,omitempty"`
+	CustomerID  string `json:"customer_id,omitempty"` // your own id, up to 255 characters
+	Description string `json:"description,omitempty"` // shown to the payer, up to 120 characters
+	Metadata    string `json:"metadata,omitempty"`    // your own notes, up to 500 characters
+	ExpiresIn   int    `json:"expires_in,omitempty"`  // 5..43200 minutes, default 1440
+	QRMethod    string `json:"qr_method,omitempty"`   // "bakong_khqr", "abapay_khqr" or "aba_link": return this QR
 
 	SuccessURL string `json:"success_url,omitempty"`
 	CancelURL  string `json:"cancel_url,omitempty"`
@@ -92,6 +97,8 @@ type PaymentIntent struct {
 	CancelURL       string  `json:"cancel_url,omitempty"`
 	ClientSecret    string  `json:"client_secret,omitempty"`
 	PaymentLink     string  `json:"payment_link,omitempty"`
+	Reused          bool    `json:"reused,omitempty"`  // on create: ExternalID was already used, nothing new was created
+	Warning         string  `json:"warning,omitempty"` // on create, with Reused: what happened, for a person to read
 	QRString        string  `json:"qr_string,omitempty"`
 	QRMethod        string  `json:"qr_method,omitempty"`
 	QRExpiresAt     string  `json:"qr_expires_at,omitempty"`
