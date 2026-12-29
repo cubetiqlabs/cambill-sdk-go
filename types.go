@@ -725,6 +725,7 @@ const (
 	EventInvoiceVoided              EventType = "invoice.voided"
 	EventInvoiceInstallmentPaid     EventType = "invoice.installment_paid"
 	EventInvoiceOverpaid            EventType = "invoice.overpaid"
+	EventInvoicePaymentMismatch     EventType = "invoice.payment_mismatch"
 	EventCustomerCreated            EventType = "customer.created"
 	EventCustomerUpdated            EventType = "customer.updated"
 	EventCustomerDeleted            EventType = "customer.deleted"
@@ -760,6 +761,20 @@ type OverpaymentDetails struct {
 type InvoiceOverpaidData struct {
 	Invoice
 	Overpayment OverpaymentDetails `json:"overpayment"`
+}
+
+// MismatchDetails is the payment an invoice.payment_mismatch event reports.
+type MismatchDetails struct {
+	PaymentIntentID string   `json:"payment_intent_id"`
+	Amount          int64    `json:"amount"`
+	Currency        Currency `json:"currency"`
+}
+
+// InvoicePaymentMismatchData is the data payload for invoice.payment_mismatch
+// events: a payment the invoice could not take. Refund it.
+type InvoicePaymentMismatchData struct {
+	Invoice
+	Mismatch MismatchDetails `json:"mismatch"`
 }
 
 // InstallmentDetails is the installment an invoice.installment_paid event reports.

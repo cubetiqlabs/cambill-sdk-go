@@ -7,7 +7,7 @@ const (
 	SDKName = "cambill-sdk-go"
 
 	// SDKVersion is this SDK's version, the same as the Node and Rust SDKs'.
-	SDKVersion = "0.15.1"
+	SDKVersion = "0.16.0"
 
 	// DefaultUserAgent is sent in User-Agent unless overridden via WithUserAgent.
 	DefaultUserAgent = SDKName + "/" + SDKVersion
